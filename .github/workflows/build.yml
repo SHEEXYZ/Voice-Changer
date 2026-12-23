@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,7 +16,14 @@ jobs:
           gradle-version: '8.7'
       - run: unzip -o voicechanger.zip -d app-src
       - run: gradle -p app-src assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: VoiceChanger-apk
-          path: app-src/app/build/outputs/apk/debug/app-debug.apk
+      - name: Put APK in Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app-src/app/build/outputs/apk/debug/app-debug.apk VoiceChanger.apk
+          TAG=$(gh release view --json tagName -q .tagName || true)
+          if [ -z "$TAG" ]; then
+            TAG=v1.0.0
+            gh release create $TAG --title "Voice Changer 1.0.0" --notes "Voice Changer APK"
+          fi
+          gh release upload $TAG VoiceChanger.apk --clobber
